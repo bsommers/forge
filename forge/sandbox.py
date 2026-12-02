@@ -146,6 +146,7 @@ def build_linux_bwrap_command(
         "/",
         "--dev",
         "/dev",
+        "--unshare-pid",
         "--proc",
         "/proc",
         "--tmpfs",
@@ -160,17 +161,27 @@ def build_linux_bwrap_command(
             cmd.extend(["--tmpfs", str(cred_dir)])
 
     sys_tmp = Path("/tmp").resolve()  # noqa: S108
+    bound_extras: list[Path] = []
+    for extra in extra_writable_paths:
+        resolved_extra = extra.resolve()
+        if (
+            resolved_extra.exists()
+            and not resolved_extra.is_relative_to(ws)
+            and resolved_extra not in bound_extras
+        ):
+            bound_extras.append(resolved_extra)
+            cmd.extend(["--bind", str(resolved_extra), str(resolved_extra)])
+
     for tok in inner_cmd:
         cand = Path(tok)
         if cand.exists():
             res_cand = cand.resolve()
-            if res_cand.is_relative_to(sys_tmp) and not res_cand.is_relative_to(ws):
+            if (
+                res_cand.is_relative_to(sys_tmp)
+                and not res_cand.is_relative_to(ws)
+                and not any(res_cand.is_relative_to(ep) for ep in bound_extras)
+            ):
                 cmd.extend(["--ro-bind", str(res_cand), str(res_cand)])
-
-    for extra in extra_writable_paths:
-        resolved_extra = extra.resolve()
-        if resolved_extra.exists() and not resolved_extra.is_relative_to(ws):
-            cmd.extend(["--bind", str(resolved_extra), str(resolved_extra)])
 
     readme = ws / "README.md"
     readme.touch(exist_ok=True)
@@ -257,23 +268,39 @@ def probe_kernel_sandbox_capability(platform_override: str | None = None) -> San
                 binary_path=None,
                 reason="Linux bubblewrap (bwrap) binary not installed",
             )
-        proc = subprocess.run(  # noqa: S603
-            [bw_bin, "--ro-bind", "/", "/", "--", true_bin],
-            text=True,
-            capture_output=True,
-            timeout=5.0,
-            check=False,
-        )
+        with tempfile.TemporaryDirectory(prefix="forge-bwrap-probe-") as tmp_probe:
+            probe_cmd = build_linux_bwrap_command(
+                [true_bin],
+                Path(tmp_probe),
+                bwrap_bin=bw_bin,
+                allow_network=False,
+            )
+            proc = subprocess.run(  # noqa: S603
+                probe_cmd,
+                text=True,
+                capture_output=True,
+                timeout=5.0,
+                check=False,
+            )
         if proc.returncode == 0:
             return SandboxCapability(
                 backend="linux-bwrap",
                 available=True,
                 outer_sandbox_detected=False,
                 binary_path=bw_bin,
-                reason="Linux bubblewrap user/mount namespaces verified",
+                reason="Linux bubblewrap user/mount/pid/net namespaces verified",
             )
         stderr_low = (proc.stderr or "").lower()
-        outer = "operation not permitted" in stderr_low or "permission denied" in stderr_low
+        outer = any(
+            phrase in stderr_low
+            for phrase in (
+                "operation not permitted",
+                "permission denied",
+                "no permissions",
+                "read-only file system",
+                "failed",
+            )
+        )
         return SandboxCapability(
             backend="linux-bwrap",
             available=False,

@@ -340,6 +340,7 @@ def invoke_host_agent(
                 res_parent.is_relative_to(sys_tmp)
                 and not res_parent.is_relative_to(ws_resolved)
                 and res_parent != sys_tmp
+                and res_parent not in scratch_dirs
             ):
                 scratch_dirs.append(res_parent)
 
@@ -352,6 +353,7 @@ def invoke_host_agent(
     )
 
     env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["FORGE_PROMPT_FILE"] = str(prompt_file)
     env["FORGE_WORKSPACE_DIR"] = str(ws_resolved)
 

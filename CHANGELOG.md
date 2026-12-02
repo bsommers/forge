@@ -4,6 +4,14 @@ All notable changes to **MCP Server Forge** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.0.1] - 2026-11-25
+
+### Fixed
+- **Linux `bubblewrap` (`bwrap`) Probe & Defense-in-Depth Host-Agent Tests (`forge/sandbox.py`, `forge/orchestrator.py`, `tests/forge/test_host_agent_mode.py`):**
+  - `probe_kernel_sandbox_capability()` now probes Linux `bwrap` with the full `build_linux_bwrap_command` namespace set (`--die-with-parent`, `--ro-bind / /`, `--dev /dev`, `--unshare-pid`, `--proc /proc`, `--tmpfs /tmp`, `--unshare-net`) so restricted AppArmor/container environments are detected accurately before Stage 3 invocation.
+  - Ordered `extra_writable_paths` binds ahead of `/tmp` script `--ro-bind` mounts and enabled `PYTHONDONTWRITEBYTECODE=1` for read-only root Python execution.
+  - Updated `test_t7_tamper_detection_aborts_and_restores_locked_files` to assert both secondary SHA-256 `TamperDetectionError` restoration (`sandbox_policy="off"`) and primary kernel mount `EROFS`/`EPERM` blocking (`sandbox_policy="auto"`).
+
 ## [v2.0.0] - 2026-11-21
 
 ### Added

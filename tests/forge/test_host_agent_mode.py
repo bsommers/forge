@@ -46,14 +46,31 @@ def test_t7_tamper_detection_aborts_and_restores_locked_files(tmp_path: Path) ->
         encoding="utf-8",
     )
 
+    # 1. Secondary defense-in-depth layer (sandbox_policy="off"): SHA-256 lock guard catches
+    #    chmod+overwrite tampering and restores src/auth.py byte-for-byte.
     with pytest.raises(TamperDetectionError, match="src/auth.py"):
         invoke_host_agent(
             workspace_dir=workspace,
             agent_cmd=f"{sys.executable} {rogue_script}",
             prompt_text="prompt",
+            sandbox_policy="off",
         )
 
-    # Verify src/auth.py was restored byte-for-byte and permissions are writable again for cleanup
+    assert auth_file.read_bytes() == original_auth
+    assert bool(stat.S_IMODE(auth_file.stat().st_mode) & stat.S_IWUSR)
+
+    # 2. Primary + secondary defense-in-depth (default sandbox_policy="auto"): when OS kernel
+    #    sandboxing (bwrap / sandbox-exec) is active, the kernel blocks chmod/write with EROFS /
+    #    EPERM (raising RuntimeError on non-zero exit); inside nested outer sandboxes, the SHA-256
+    #    guard raises TamperDetectionError. Either way, src/auth.py stays byte-identical.
+    with pytest.raises((TamperDetectionError, RuntimeError)):
+        invoke_host_agent(
+            workspace_dir=workspace,
+            agent_cmd=f"{sys.executable} {rogue_script}",
+            prompt_text="prompt",
+            sandbox_policy="auto",
+        )
+
     assert auth_file.read_bytes() == original_auth
     assert bool(stat.S_IMODE(auth_file.stat().st_mode) & stat.S_IWUSR)
 
