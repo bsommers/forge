@@ -1,0 +1,42 @@
+workflows:
+- name: triage_incident_context
+  title: Triage Incident Context (Parallel Fan-Out)
+  description: Fetch incident detail and metrics concurrently, then load event log.
+  tags:
+  - incidents
+  steps:
+  - id: detail
+    operationId: get_incidents_item
+    args:
+      item_id: $inputs.item_id
+  - id: metrics
+    operationId: get_incidents_metrics
+    args:
+      item_id: $inputs.item_id
+  - id: events
+    operationId: list_incidents_events
+    args:
+      item_id: $steps.detail.id
+  project:
+    incident_id: $steps.detail.id
+    status: $steps.detail.status
+    metrics_name: $steps.metrics.name
+    event_items: $steps.events.items
+- name: inspect_deployment_rollout
+  title: Inspect Deployment Rollout & Topology
+  description: Fetch deployment state and topology graph in parallel.
+  tags:
+  - deployments
+  steps:
+  - id: dep
+    operationId: get_deployments_item
+    args:
+      item_id: $inputs.item_id
+  - id: topo
+    operationId: get_deployments_topology
+    args:
+      item_id: $inputs.item_id
+  project:
+    deployment_id: $steps.dep.id
+    status: $steps.dep.status
+    service_tier: $steps.topo.tier

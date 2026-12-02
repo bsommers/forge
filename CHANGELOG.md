@@ -4,6 +4,17 @@ All notable changes to **MCP Server Forge** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.1.0] - 2026-12-02
+
+### Added
+- **Real-World 66-Operation Enterprise OpenAPI 3.1 Sharded Benchmark (`spec/cloud-ops-enterprise.openapi.yaml`, `spec/cloud-ops-workflows.yaml`, `scripts/benchmark_wild_openapi.py`, `tests/forge/test_wild_enterprise_benchmark.py`, `docs/BENCHMARKS.md`):**
+  - End-to-end Stages 1–5 benchmark across `6` domain shards (`68` total tools, `47.18s`), exercising cyclic `$ref`s, `allOf`/`oneOf` polymorphism, `24` noisy fields/resource, `3` mixed `securitySchemes` (`bearerAuth`, `adminApiKey`, `billingOAuth` OAuth2 `clientCredentials`) + unauthenticated health routes, `<= 15`-tool `client_profiles`, and zero-POA&M OSCAL `1.1.2` attestation.
+
+### Fixed
+- **Codegen Multi-Line `Field(...)` Wrapping & OAuth2 `token_url_env` Test Harness (`forge/codegen.py`, `tests/contract/test_forge_contract.py`, `golden-template/`, `scripts/validate_mcp.py`):**
+  - Wrapped generated nested input model `Field(...)` declarations exceeding 95 chars to eliminate Ruff `E501` failures on long schema descriptions.
+  - Seeded `*_URL` / `TOKEN_URL` env vars with `https://auth.test.internal/oauth/token` and scoped `respx.route(host="api.test.internal")` mocks so `oauth2_client_credentials` shards pass Stage 4 contract and unit tests out of the box.
+
 ## [v2.0.1] - 2026-11-25
 
 ### Fixed

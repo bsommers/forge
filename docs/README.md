@@ -25,6 +25,7 @@ docs/
 ├── ECOSYSTEM_VALUE_AND_RELEVANCE.md  # Strategic value & candid limits of the 4-repo ATO stack
 ├── HOWTO.md                          # Task-oriented operational recipes & debugging guide
 ├── ROADMAP.md                        # Milestone roadmap (M0-M5) & gap matrix
+├── BENCHMARKS.md                     # Empirical 66-op enterprise OpenAPI sharded benchmark metrics
 ├── CHECKPOINT.md                     # Session checkpoint & 4-repo handoff state
 ├── plans/                            # Contract-first implementation plans
 │   ├── 01-high-signal-codegen-and-agent-refinement.md

@@ -1,0 +1,2385 @@
+openapi: 3.1.0
+info:
+  title: Cloud Ops Enterprise Control Plane API
+  version: 2026.11.0
+  description: 66-operation multi-domain OpenAPI 3.1 benchmark fixture with cyclic
+    $refs, allOf/oneOf polymorphism, data-carrier arrays, 30+ noisy metadata fields,
+    and 3 mixed securitySchemes plus public health endpoints.
+servers:
+- url: https://api.cloud-ops.example.internal/v1
+security:
+- bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    adminApiKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+    billingOAuth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.cloud-ops.example.internal/oauth/token
+          scopes:
+            billing:read: Read cost centers
+            billing:write: Update quotas
+  schemas:
+    ServiceNode:
+      type: object
+      required:
+      - id
+      - name
+      - tier
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        tier:
+          type: string
+          enum:
+          - edge
+          - core
+          - data
+        parent:
+          $ref: '#/components/schemas/ServiceNode'
+        dependencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceNode'
+        owner:
+          $ref: '#/components/schemas/Principal'
+    OrgUnit:
+      type: object
+      required:
+      - id
+      - title
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        manager:
+          $ref: '#/components/schemas/Principal'
+    Principal:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        org:
+          $ref: '#/components/schemas/OrgUnit'
+    KubernetesTarget:
+      type: object
+      required:
+      - cluster
+      - namespace
+      properties:
+        cluster:
+          type: string
+        namespace:
+          type: string
+    ServerlessTarget:
+      type: object
+      required:
+      - function_arn
+      properties:
+        function_arn:
+          type: string
+        memory_mb:
+          type: integer
+    DeploymentTarget:
+      oneOf:
+      - $ref: '#/components/schemas/KubernetesTarget'
+      - $ref: '#/components/schemas/ServerlessTarget'
+    AuditBase:
+      type: object
+      required:
+      - actor
+      properties:
+        actor:
+          type: string
+        trace_id:
+          type: string
+    AuditEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/AuditBase'
+      - type: object
+        properties:
+          reason:
+            type: string
+          ticket_ref:
+            type: string
+    MutationPayload:
+      type: object
+      required:
+      - title
+      - priority
+      properties:
+        title:
+          type: string
+        priority:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - critical
+        weight:
+          type: number
+        labels:
+          type: array
+          items:
+            type: string
+        options:
+          type: object
+          properties:
+            dry_run:
+              type: boolean
+            reason:
+              type: string
+    IncidentsRecord:
+      type: object
+      required:
+      - id
+      - name
+      - status
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - degraded
+          - paused
+          - archived
+        severity:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        region:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        target:
+          $ref: '#/components/schemas/DeploymentTarget'
+        envelope:
+          $ref: '#/components/schemas/AuditEnvelope'
+        datapoints:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+        internal_incidents_meta_1:
+          type: string
+        legacy_audit_1_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_2:
+          type: string
+        legacy_audit_2_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_3:
+          type: string
+        legacy_audit_3_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_4:
+          type: string
+        legacy_audit_4_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_5:
+          type: string
+        legacy_audit_5_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_6:
+          type: string
+        legacy_audit_6_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_7:
+          type: string
+        legacy_audit_7_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_8:
+          type: string
+        legacy_audit_8_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_9:
+          type: string
+        legacy_audit_9_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_10:
+          type: string
+        legacy_audit_10_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_11:
+          type: string
+        legacy_audit_11_at:
+          type: string
+          format: date-time
+        internal_incidents_meta_12:
+          type: string
+        legacy_audit_12_at:
+          type: string
+          format: date-time
+    DeploymentsRecord:
+      type: object
+      required:
+      - id
+      - name
+      - status
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - degraded
+          - paused
+          - archived
+        severity:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        region:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        target:
+          $ref: '#/components/schemas/DeploymentTarget'
+        envelope:
+          $ref: '#/components/schemas/AuditEnvelope'
+        datapoints:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+        internal_deployments_meta_1:
+          type: string
+        legacy_audit_1_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_2:
+          type: string
+        legacy_audit_2_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_3:
+          type: string
+        legacy_audit_3_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_4:
+          type: string
+        legacy_audit_4_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_5:
+          type: string
+        legacy_audit_5_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_6:
+          type: string
+        legacy_audit_6_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_7:
+          type: string
+        legacy_audit_7_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_8:
+          type: string
+        legacy_audit_8_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_9:
+          type: string
+        legacy_audit_9_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_10:
+          type: string
+        legacy_audit_10_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_11:
+          type: string
+        legacy_audit_11_at:
+          type: string
+          format: date-time
+        internal_deployments_meta_12:
+          type: string
+        legacy_audit_12_at:
+          type: string
+          format: date-time
+    ObservabilityRecord:
+      type: object
+      required:
+      - id
+      - name
+      - status
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - degraded
+          - paused
+          - archived
+        severity:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        region:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        target:
+          $ref: '#/components/schemas/DeploymentTarget'
+        envelope:
+          $ref: '#/components/schemas/AuditEnvelope'
+        datapoints:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+        internal_observability_meta_1:
+          type: string
+        legacy_audit_1_at:
+          type: string
+          format: date-time
+        internal_observability_meta_2:
+          type: string
+        legacy_audit_2_at:
+          type: string
+          format: date-time
+        internal_observability_meta_3:
+          type: string
+        legacy_audit_3_at:
+          type: string
+          format: date-time
+        internal_observability_meta_4:
+          type: string
+        legacy_audit_4_at:
+          type: string
+          format: date-time
+        internal_observability_meta_5:
+          type: string
+        legacy_audit_5_at:
+          type: string
+          format: date-time
+        internal_observability_meta_6:
+          type: string
+        legacy_audit_6_at:
+          type: string
+          format: date-time
+        internal_observability_meta_7:
+          type: string
+        legacy_audit_7_at:
+          type: string
+          format: date-time
+        internal_observability_meta_8:
+          type: string
+        legacy_audit_8_at:
+          type: string
+          format: date-time
+        internal_observability_meta_9:
+          type: string
+        legacy_audit_9_at:
+          type: string
+          format: date-time
+        internal_observability_meta_10:
+          type: string
+        legacy_audit_10_at:
+          type: string
+          format: date-time
+        internal_observability_meta_11:
+          type: string
+        legacy_audit_11_at:
+          type: string
+          format: date-time
+        internal_observability_meta_12:
+          type: string
+        legacy_audit_12_at:
+          type: string
+          format: date-time
+    IamRecord:
+      type: object
+      required:
+      - id
+      - name
+      - status
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - degraded
+          - paused
+          - archived
+        severity:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        region:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        target:
+          $ref: '#/components/schemas/DeploymentTarget'
+        envelope:
+          $ref: '#/components/schemas/AuditEnvelope'
+        datapoints:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+        internal_iam_meta_1:
+          type: string
+        legacy_audit_1_at:
+          type: string
+          format: date-time
+        internal_iam_meta_2:
+          type: string
+        legacy_audit_2_at:
+          type: string
+          format: date-time
+        internal_iam_meta_3:
+          type: string
+        legacy_audit_3_at:
+          type: string
+          format: date-time
+        internal_iam_meta_4:
+          type: string
+        legacy_audit_4_at:
+          type: string
+          format: date-time
+        internal_iam_meta_5:
+          type: string
+        legacy_audit_5_at:
+          type: string
+          format: date-time
+        internal_iam_meta_6:
+          type: string
+        legacy_audit_6_at:
+          type: string
+          format: date-time
+        internal_iam_meta_7:
+          type: string
+        legacy_audit_7_at:
+          type: string
+          format: date-time
+        internal_iam_meta_8:
+          type: string
+        legacy_audit_8_at:
+          type: string
+          format: date-time
+        internal_iam_meta_9:
+          type: string
+        legacy_audit_9_at:
+          type: string
+          format: date-time
+        internal_iam_meta_10:
+          type: string
+        legacy_audit_10_at:
+          type: string
+          format: date-time
+        internal_iam_meta_11:
+          type: string
+        legacy_audit_11_at:
+          type: string
+          format: date-time
+        internal_iam_meta_12:
+          type: string
+        legacy_audit_12_at:
+          type: string
+          format: date-time
+    BillingRecord:
+      type: object
+      required:
+      - id
+      - name
+      - status
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - degraded
+          - paused
+          - archived
+        severity:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        region:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        target:
+          $ref: '#/components/schemas/DeploymentTarget'
+        envelope:
+          $ref: '#/components/schemas/AuditEnvelope'
+        datapoints:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+        internal_billing_meta_1:
+          type: string
+        legacy_audit_1_at:
+          type: string
+          format: date-time
+        internal_billing_meta_2:
+          type: string
+        legacy_audit_2_at:
+          type: string
+          format: date-time
+        internal_billing_meta_3:
+          type: string
+        legacy_audit_3_at:
+          type: string
+          format: date-time
+        internal_billing_meta_4:
+          type: string
+        legacy_audit_4_at:
+          type: string
+          format: date-time
+        internal_billing_meta_5:
+          type: string
+        legacy_audit_5_at:
+          type: string
+          format: date-time
+        internal_billing_meta_6:
+          type: string
+        legacy_audit_6_at:
+          type: string
+          format: date-time
+        internal_billing_meta_7:
+          type: string
+        legacy_audit_7_at:
+          type: string
+          format: date-time
+        internal_billing_meta_8:
+          type: string
+        legacy_audit_8_at:
+          type: string
+          format: date-time
+        internal_billing_meta_9:
+          type: string
+        legacy_audit_9_at:
+          type: string
+          format: date-time
+        internal_billing_meta_10:
+          type: string
+        legacy_audit_10_at:
+          type: string
+          format: date-time
+        internal_billing_meta_11:
+          type: string
+        legacy_audit_11_at:
+          type: string
+          format: date-time
+        internal_billing_meta_12:
+          type: string
+        legacy_audit_12_at:
+          type: string
+          format: date-time
+    HealthRecord:
+      type: object
+      required:
+      - id
+      - name
+      - status
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - degraded
+          - paused
+          - archived
+        severity:
+          type: string
+          enum:
+          - sev1
+          - sev2
+          - sev3
+          - sev4
+        region:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        target:
+          $ref: '#/components/schemas/DeploymentTarget'
+        envelope:
+          $ref: '#/components/schemas/AuditEnvelope'
+        datapoints:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          items:
+            type: string
+        internal_health_meta_1:
+          type: string
+        legacy_audit_1_at:
+          type: string
+          format: date-time
+        internal_health_meta_2:
+          type: string
+        legacy_audit_2_at:
+          type: string
+          format: date-time
+        internal_health_meta_3:
+          type: string
+        legacy_audit_3_at:
+          type: string
+          format: date-time
+        internal_health_meta_4:
+          type: string
+        legacy_audit_4_at:
+          type: string
+          format: date-time
+        internal_health_meta_5:
+          type: string
+        legacy_audit_5_at:
+          type: string
+          format: date-time
+        internal_health_meta_6:
+          type: string
+        legacy_audit_6_at:
+          type: string
+          format: date-time
+        internal_health_meta_7:
+          type: string
+        legacy_audit_7_at:
+          type: string
+          format: date-time
+        internal_health_meta_8:
+          type: string
+        legacy_audit_8_at:
+          type: string
+          format: date-time
+        internal_health_meta_9:
+          type: string
+        legacy_audit_9_at:
+          type: string
+          format: date-time
+        internal_health_meta_10:
+          type: string
+        legacy_audit_10_at:
+          type: string
+          format: date-time
+        internal_health_meta_11:
+          type: string
+        legacy_audit_11_at:
+          type: string
+          format: date-time
+        internal_health_meta_12:
+          type: string
+        legacy_audit_12_at:
+          type: string
+          format: date-time
+paths:
+  /incidents:
+    get:
+      operationId: list_incidents
+      summary: List incidents resource (list_incidents)
+      tags:
+      - incidents
+      security: &id001
+      - bearerAuth: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IncidentsRecord'
+                  next_cursor:
+                    type: string
+    post:
+      operationId: create_incidents_item
+      summary: Create incidents resource (create_incidents_item)
+      tags:
+      - incidents
+      security: *id001
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /incidents/{item_id}:
+    get:
+      operationId: get_incidents_item
+      summary: Get incidents resource (get_incidents_item)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsRecord'
+    put:
+      operationId: update_incidents_item
+      summary: Update incidents resource (update_incidents_item)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+    delete:
+      operationId: delete_incidents_item
+      summary: Delete incidents resource (delete_incidents_item)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsRecord'
+  /incidents/{item_id}/metrics:
+    get:
+      operationId: get_incidents_metrics
+      summary: Metrics incidents resource (get_incidents_metrics)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsRecord'
+  /incidents/{item_id}/events:
+    get:
+      operationId: list_incidents_events
+      summary: Events incidents resource (list_incidents_events)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IncidentsRecord'
+                  next_cursor:
+                    type: string
+  /incidents/{item_id}/topology:
+    get:
+      operationId: get_incidents_topology
+      summary: Topology incidents resource (get_incidents_topology)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceNode'
+  /incidents/audit:
+    get:
+      operationId: list_incidents_audit
+      summary: Audit incidents resource (list_incidents_audit)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IncidentsRecord'
+                  next_cursor:
+                    type: string
+  /incidents/{item_id}/state:
+    patch:
+      operationId: patch_incidents_state
+      summary: Patch incidents resource (patch_incidents_state)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /incidents/{item_id}/reconcile:
+    post:
+      operationId: reconcile_incidents_item
+      summary: Trigger incidents resource (reconcile_incidents_item)
+      tags:
+      - incidents
+      security: *id001
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /deployments:
+    get:
+      operationId: list_deployments
+      summary: List deployments resource (list_deployments)
+      tags:
+      - deployments
+      security: &id002
+      - adminApiKey: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeploymentsRecord'
+                  next_cursor:
+                    type: string
+    post:
+      operationId: create_deployments_item
+      summary: Create deployments resource (create_deployments_item)
+      tags:
+      - deployments
+      security: *id002
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /deployments/{item_id}:
+    get:
+      operationId: get_deployments_item
+      summary: Get deployments resource (get_deployments_item)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentsRecord'
+    put:
+      operationId: update_deployments_item
+      summary: Update deployments resource (update_deployments_item)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+    delete:
+      operationId: delete_deployments_item
+      summary: Delete deployments resource (delete_deployments_item)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentsRecord'
+  /deployments/{item_id}/metrics:
+    get:
+      operationId: get_deployments_metrics
+      summary: Metrics deployments resource (get_deployments_metrics)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentsRecord'
+  /deployments/{item_id}/events:
+    get:
+      operationId: list_deployments_events
+      summary: Events deployments resource (list_deployments_events)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeploymentsRecord'
+                  next_cursor:
+                    type: string
+  /deployments/{item_id}/topology:
+    get:
+      operationId: get_deployments_topology
+      summary: Topology deployments resource (get_deployments_topology)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceNode'
+  /deployments/audit:
+    get:
+      operationId: list_deployments_audit
+      summary: Audit deployments resource (list_deployments_audit)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeploymentsRecord'
+                  next_cursor:
+                    type: string
+  /deployments/{item_id}/state:
+    patch:
+      operationId: patch_deployments_state
+      summary: Patch deployments resource (patch_deployments_state)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /deployments/{item_id}/reconcile:
+    post:
+      operationId: reconcile_deployments_item
+      summary: Trigger deployments resource (reconcile_deployments_item)
+      tags:
+      - deployments
+      security: *id002
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeploymentsRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /observability:
+    get:
+      operationId: list_observability
+      summary: List observability resource (list_observability)
+      tags:
+      - observability
+      security: &id003
+      - bearerAuth: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ObservabilityRecord'
+                  next_cursor:
+                    type: string
+    post:
+      operationId: create_observability_item
+      summary: Create observability resource (create_observability_item)
+      tags:
+      - observability
+      security: *id003
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /observability/{item_id}:
+    get:
+      operationId: get_observability_item
+      summary: Get observability resource (get_observability_item)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityRecord'
+    put:
+      operationId: update_observability_item
+      summary: Update observability resource (update_observability_item)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+    delete:
+      operationId: delete_observability_item
+      summary: Delete observability resource (delete_observability_item)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityRecord'
+  /observability/{item_id}/metrics:
+    get:
+      operationId: get_observability_metrics
+      summary: Metrics observability resource (get_observability_metrics)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityRecord'
+  /observability/{item_id}/events:
+    get:
+      operationId: list_observability_events
+      summary: Events observability resource (list_observability_events)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ObservabilityRecord'
+                  next_cursor:
+                    type: string
+  /observability/{item_id}/topology:
+    get:
+      operationId: get_observability_topology
+      summary: Topology observability resource (get_observability_topology)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceNode'
+  /observability/audit:
+    get:
+      operationId: list_observability_audit
+      summary: Audit observability resource (list_observability_audit)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ObservabilityRecord'
+                  next_cursor:
+                    type: string
+  /observability/{item_id}/state:
+    patch:
+      operationId: patch_observability_state
+      summary: Patch observability resource (patch_observability_state)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /observability/{item_id}/reconcile:
+    post:
+      operationId: reconcile_observability_item
+      summary: Trigger observability resource (reconcile_observability_item)
+      tags:
+      - observability
+      security: *id003
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservabilityRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /iam:
+    get:
+      operationId: list_iam
+      summary: List iam resource (list_iam)
+      tags:
+      - iam
+      security: &id004
+      - adminApiKey: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IamRecord'
+                  next_cursor:
+                    type: string
+    post:
+      operationId: create_iam_item
+      summary: Create iam resource (create_iam_item)
+      tags:
+      - iam
+      security: *id004
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /iam/{item_id}:
+    get:
+      operationId: get_iam_item
+      summary: Get iam resource (get_iam_item)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamRecord'
+    put:
+      operationId: update_iam_item
+      summary: Update iam resource (update_iam_item)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+    delete:
+      operationId: delete_iam_item
+      summary: Delete iam resource (delete_iam_item)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamRecord'
+  /iam/{item_id}/metrics:
+    get:
+      operationId: get_iam_metrics
+      summary: Metrics iam resource (get_iam_metrics)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamRecord'
+  /iam/{item_id}/events:
+    get:
+      operationId: list_iam_events
+      summary: Events iam resource (list_iam_events)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IamRecord'
+                  next_cursor:
+                    type: string
+  /iam/{item_id}/topology:
+    get:
+      operationId: get_iam_topology
+      summary: Topology iam resource (get_iam_topology)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceNode'
+  /iam/audit:
+    get:
+      operationId: list_iam_audit
+      summary: Audit iam resource (list_iam_audit)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IamRecord'
+                  next_cursor:
+                    type: string
+  /iam/{item_id}/state:
+    patch:
+      operationId: patch_iam_state
+      summary: Patch iam resource (patch_iam_state)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /iam/{item_id}/reconcile:
+    post:
+      operationId: reconcile_iam_item
+      summary: Trigger iam resource (reconcile_iam_item)
+      tags:
+      - iam
+      security: *id004
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /billing:
+    get:
+      operationId: list_billing
+      summary: List billing resource (list_billing)
+      tags:
+      - billing
+      security: &id005
+      - billingOAuth: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BillingRecord'
+                  next_cursor:
+                    type: string
+    post:
+      operationId: create_billing_item
+      summary: Create billing resource (create_billing_item)
+      tags:
+      - billing
+      security: *id005
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /billing/{item_id}:
+    get:
+      operationId: get_billing_item
+      summary: Get billing resource (get_billing_item)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingRecord'
+    put:
+      operationId: update_billing_item
+      summary: Update billing resource (update_billing_item)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+    delete:
+      operationId: delete_billing_item
+      summary: Delete billing resource (delete_billing_item)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingRecord'
+  /billing/{item_id}/metrics:
+    get:
+      operationId: get_billing_metrics
+      summary: Metrics billing resource (get_billing_metrics)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingRecord'
+  /billing/{item_id}/events:
+    get:
+      operationId: list_billing_events
+      summary: Events billing resource (list_billing_events)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BillingRecord'
+                  next_cursor:
+                    type: string
+  /billing/{item_id}/topology:
+    get:
+      operationId: get_billing_topology
+      summary: Topology billing resource (get_billing_topology)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceNode'
+  /billing/audit:
+    get:
+      operationId: list_billing_audit
+      summary: Audit billing resource (list_billing_audit)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BillingRecord'
+                  next_cursor:
+                    type: string
+  /billing/{item_id}/state:
+    patch:
+      operationId: patch_billing_state
+      summary: Patch billing resource (patch_billing_state)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /billing/{item_id}/reconcile:
+    post:
+      operationId: reconcile_billing_item
+      summary: Trigger billing resource (reconcile_billing_item)
+      tags:
+      - billing
+      security: *id005
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /health:
+    get:
+      operationId: list_health
+      summary: List health resource (list_health)
+      tags:
+      - health
+      security: &id006 []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/HealthRecord'
+                  next_cursor:
+                    type: string
+    post:
+      operationId: create_health_item
+      summary: Create health resource (create_health_item)
+      tags:
+      - health
+      security: *id006
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /health/{item_id}:
+    get:
+      operationId: get_health_item
+      summary: Get health resource (get_health_item)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthRecord'
+    put:
+      operationId: update_health_item
+      summary: Update health resource (update_health_item)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+    delete:
+      operationId: delete_health_item
+      summary: Delete health resource (delete_health_item)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthRecord'
+  /health/{item_id}/metrics:
+    get:
+      operationId: get_health_metrics
+      summary: Metrics health resource (get_health_metrics)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthRecord'
+  /health/{item_id}/events:
+    get:
+      operationId: list_health_events
+      summary: Events health resource (list_health_events)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/HealthRecord'
+                  next_cursor:
+                    type: string
+  /health/{item_id}/topology:
+    get:
+      operationId: get_health_topology
+      summary: Topology health resource (get_health_topology)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceNode'
+  /health/audit:
+    get:
+      operationId: list_health_audit
+      summary: Audit health resource (list_health_audit)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/HealthRecord'
+                  next_cursor:
+                    type: string
+  /health/{item_id}/state:
+    patch:
+      operationId: patch_health_state
+      summary: Patch health resource (patch_health_state)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'
+  /health/{item_id}/reconcile:
+    post:
+      operationId: reconcile_health_item
+      summary: Trigger health resource (reconcile_health_item)
+      tags:
+      - health
+      security: *id006
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthRecord'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MutationPayload'

@@ -271,7 +271,11 @@ async def verify_recorded_fixtures(fixtures_dir: Path | None) -> None:
     base_url_env = manifest.get("upstream", {}).get("base_url_env")
     for var in seed_vars:
         saved_env[var] = os.environ.get(var)
-        os.environ[var] = "fixture-replay-dummy-secret"
+        os.environ[var] = (
+            "https://auth.test.internal/oauth/token"
+            if var.endswith("_URL") or "TOKEN_URL" in var
+            else "fixture-replay-dummy-secret"
+        )
     if isinstance(base_url_env, str) and base_url_env:
         saved_env[base_url_env] = os.environ.get(base_url_env)
         os.environ[base_url_env] = "https://api.fixture-replay.internal/v1"

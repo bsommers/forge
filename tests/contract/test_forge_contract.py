@@ -25,7 +25,12 @@ SENSITIVE_PARAM_RE = re.compile(
 def _mock_manifest_env(monkeypatch: pytest.MonkeyPatch) -> None:
     manifest = load_manifest()
     for env_var in iter_manifest_auth_env_vars(manifest):
-        monkeypatch.setenv(env_var, "test-dummy-credential-value")
+        val = (
+            "https://auth.test.internal/oauth/token"
+            if env_var.endswith("_URL") or "TOKEN_URL" in env_var
+            else "test-dummy-credential-value"
+        )
+        monkeypatch.setenv(env_var, val)
     base_url_env = manifest.get("upstream", {}).get("base_url_env")
     if base_url_env:
         monkeypatch.setenv(base_url_env, "https://api.test.internal/v1")
@@ -191,13 +196,16 @@ def _sample_arg_for_schema(prop_schema: dict[str, Any], defs: dict[str, Any]) ->
     return "INC-1"
 
 
-@respx.mock
+@respx.mock(assert_all_called=False)
 async def test_structured_output_and_response_size_guard() -> None:
     """Tools must return valid structuredContent + TextContent and obey max_response_bytes."""
     manifest = load_manifest()
     max_bytes = int(manifest.get("upstream", {}).get("max_response_bytes", 32_768))
     huge_title = "X" * (max_bytes * 2)
-    respx.route().mock(
+    respx.post("https://auth.test.internal/oauth/token").mock(
+        return_value=httpx.Response(200, json={"access_token": "tok-123", "expires_in": 3600})
+    )
+    respx.route(host="api.test.internal").mock(
         return_value=httpx.Response(
             200,
             json={"id": "INC-1", "title": "Database spike", "severity": "sev2", "status": "open"},
@@ -227,7 +235,7 @@ async def test_structured_output_and_response_size_guard() -> None:
         assert len(ok_result.content) >= 1
 
         # Verify oversized upstream payload is truncated by ResponseLimitingMiddleware
-        respx.route().mock(
+        respx.route(host="api.test.internal").mock(
             return_value=httpx.Response(200, json={"id": "INC-1", "title": huge_title})
         )
         bounded = await client.call_tool(first_tool["name"], sample_args)

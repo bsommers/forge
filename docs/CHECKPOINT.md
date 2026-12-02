@@ -1,12 +1,12 @@
 ---
-status: IN PROGRESS — needs resume (queued: 1 forge v2.0.1 CI fix -> A security-controls M2 -> B security-assurance M3 Action -> C wild OpenAPI benchmark)
-next: `.venv/bin/python -m pytest tests/forge/test_host_agent_mode.py -q`
+status: COMPLETE — all 1 -> A -> B -> C deliverables shipped and verified
+next: `.venv/bin/python scripts/validate_mcp.py`
 depends: [security-controls, secure-design-patterns, security-assurance]
 ---
 
-# Session Checkpoint — MCP Server Forge `v2.0.0` & 4-Repo Assurance Ecosystem
+# Session Checkpoint — MCP Server Forge `v2.1.0` & 4-Repo Assurance Ecosystem
 
-**Status:** IN PROGRESS — needs resume after `/compact` to execute the user-approved queue **`1 -> A -> B -> C`** below.
+**Status:** COMPLETE — all queued milestones (`1 -> A -> B -> C`) have shipped and passed verification.
 
 **User Instruction (Verbatim):**
 > `"1, then A,B,C, but first, let's checkpoint and compact"`

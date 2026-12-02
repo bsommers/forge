@@ -170,11 +170,30 @@ def _nested_input_model_info(
             )
         desc_j = json.dumps(_sanitize_docstring(str(sub_s.get("description") or f"Field {raw_k}.")))
         if is_sub_req:
-            lines.append(f"    {sub_name}: {f_type} = Field(description={desc_j})")
+            single = f"    {sub_name}: {f_type} = Field(description={desc_j})"
+            if len(single) <= 95:
+                lines.append(single)
+            else:
+                lines.extend(
+                    [
+                        f"    {sub_name}: {f_type} = Field(",
+                        f"        description={desc_j},",
+                        "    )",
+                    ]
+                )
         else:
-            lines.append(
-                f"    {sub_name}: {f_type} = Field(default={def_r}, description={desc_j})"
-            )
+            single = f"    {sub_name}: {f_type} = Field(default={def_r}, description={desc_j})"
+            if len(single) <= 95:
+                lines.append(single)
+            else:
+                lines.extend(
+                    [
+                        f"    {sub_name}: {f_type} = Field(",
+                        f"        default={def_r},",
+                        f"        description={desc_j},",
+                        "    )",
+                    ]
+                )
         sample[sub_name] = s_val
 
     if not used:
@@ -1074,7 +1093,12 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
         "def _seed_test_env(monkeypatch: pytest.MonkeyPatch) -> None:",
         "    manifest = load_manifest()",
         "    for env_var in iter_manifest_auth_env_vars(manifest):",
-        '        monkeypatch.setenv(env_var, "test-secret-token")',
+        '        val = (',
+        '            "https://auth.test.internal/oauth/token"',
+        '            if env_var.endswith("_URL") or "TOKEN_URL" in env_var',
+        '            else "test-secret-token"',
+        "        )",
+        "        monkeypatch.setenv(env_var, val)",
         '    base_url_env = manifest.get("upstream", {}).get("base_url_env")',
         "    if base_url_env:",
         '        monkeypatch.setenv(base_url_env, "https://api.test.internal/v1")',
@@ -1113,28 +1137,37 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
             lines.extend(
                 [
                     "",
-                    "@respx.mock",
+                    "@respx.mock(assert_all_called=False)",
                     f"async def test_{t_name}_workflow_happy_and_error_paths() -> None:",
                     f"    args: dict[str, object] = {args_literal}",
                     f"    step_body: dict[str, object] = {step_lit}",
+                    "    respx.post(\"https://auth.test.internal/oauth/token\").mock(",
+                    "        return_value=httpx.Response(",
+                    '            200, json={"access_token": "tok-123", "expires_in": 3600}',
+                    "        )",
+                    "    )",
                     "    async with Client(mcp) as client:",
-                    "        respx.route().mock(return_value=httpx.Response(200, json=step_body))",
+                    '        respx.route(host="api.test.internal").mock(',
+                    "            return_value=httpx.Response(200, json=step_body)",
+                    "        )",
                     f'        result = await client.call_tool("{t_name}", args)',
                     "        assert result.is_error is False",
                     "        assert result.structured_content is not None",
                     "",
                     '        list_mock = httpx.Response(200, json=[{"id": "evt-1"}])',
-                    "        respx.route().mock(return_value=list_mock)",
+                    '        respx.route(host="api.test.internal").mock(return_value=list_mock)',
                     f'        list_res = await client.call_tool("{t_name}", args)',
                     "        assert list_res.is_error is False",
                     "",
-                    "        respx.route().mock(return_value=httpx.Response(200, json={}))",
+                    '        respx.route(host="api.test.internal").mock(',
+                    "            return_value=httpx.Response(200, json={})",
+                    "        )",
                     f'        sparse_res = await client.call_tool("{t_name}", args)',
                     "        assert sparse_res.is_error is False",
                     "",
                     "        for status_code in (401, 404, 429, 500):",
                     '            err = httpx.Response(status_code, json={"error": "failed"})',
-                    "            respx.route().mock(return_value=err)",
+                    '            respx.route(host="api.test.internal").mock(return_value=err)',
                     "            with pytest.raises(ToolError):",
                     f'                await client.call_tool("{t_name}", args)',
                     "",
@@ -1154,28 +1187,39 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
             lines.extend(
                 [
                     "",
-                    "@respx.mock",
+                    "@respx.mock(assert_all_called=False)",
                     f"async def test_{t_name}_happy_and_error_paths() -> None:",
                     f"    args: dict[str, object] = {args_literal}",
                     f"    env_body: dict[str, object] = {env_lit}",
                     f"    list_body: list[object] = {list_lit}",
+                    '    respx.post("https://auth.test.internal/oauth/token").mock(',
+                    "        return_value=httpx.Response(",
+                    '            200, json={"access_token": "tok-123", "expires_in": 3600}',
+                    "        )",
+                    "    )",
                     "    async with Client(mcp) as client:",
-                    "        respx.route().mock(return_value=httpx.Response(200, json=env_body))",
+                    '        respx.route(host="api.test.internal").mock(',
+                    "            return_value=httpx.Response(200, json=env_body)",
+                    "        )",
                     f'        result = await client.call_tool("{t_name}", args)',
                     "        assert result.is_error is False",
                     "        assert result.structured_content is not None",
                     "",
-                    "        respx.route().mock(return_value=httpx.Response(200, json=list_body))",
+                    '        respx.route(host="api.test.internal").mock(',
+                    "            return_value=httpx.Response(200, json=list_body)",
+                    "        )",
                     f'        list_res = await client.call_tool("{t_name}", args)',
                     "        assert list_res.is_error is False",
                     "",
-                    "        respx.route().mock(return_value=httpx.Response(200, json={}))",
+                    '        respx.route(host="api.test.internal").mock(',
+                    "            return_value=httpx.Response(200, json={})",
+                    "        )",
                     f'        sparse_res = await client.call_tool("{t_name}", args)',
                     "        assert sparse_res.is_error is False",
                     "",
                     "        for status_code in (401, 404, 429, 500):",
                     '            err = httpx.Response(status_code, json={"error": "failed"})',
-                    "            respx.route().mock(return_value=err)",
+                    '            respx.route(host="api.test.internal").mock(return_value=err)',
                     "            with pytest.raises(ToolError):",
                     f'                await client.call_tool("{t_name}", args)',
                     "",
@@ -1186,23 +1230,32 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
             lines.extend(
                 [
                     "",
-                    "@respx.mock",
+                    "@respx.mock(assert_all_called=False)",
                     f"async def test_{t_name}_happy_and_error_paths() -> None:",
                     f"    args: dict[str, object] = {args_literal}",
                     f"    mock_body: dict[str, object] = {body_lit}",
+                    '    respx.post("https://auth.test.internal/oauth/token").mock(',
+                    "        return_value=httpx.Response(",
+                    '            200, json={"access_token": "tok-123", "expires_in": 3600}',
+                    "        )",
+                    "    )",
                     "    async with Client(mcp) as client:",
-                    "        respx.route().mock(return_value=httpx.Response(200, json=mock_body))",
+                    '        respx.route(host="api.test.internal").mock(',
+                    "            return_value=httpx.Response(200, json=mock_body)",
+                    "        )",
                     f'        result = await client.call_tool("{t_name}", args)',
                     "        assert result.is_error is False",
                     "        assert result.structured_content is not None",
                     "",
-                    "        respx.route().mock(return_value=httpx.Response(200, json={}))",
+                    '        respx.route(host="api.test.internal").mock(',
+                    "            return_value=httpx.Response(200, json={})",
+                    "        )",
                     f'        sparse_res = await client.call_tool("{t_name}", args)',
                     "        assert sparse_res.is_error is False",
                     "",
                     "        for status_code in (401, 404, 429, 500):",
                     '            err = httpx.Response(status_code, json={"error": "failed"})',
-                    "            respx.route().mock(return_value=err)",
+                    '            respx.route(host="api.test.internal").mock(return_value=err)',
                     "            with pytest.raises(ToolError):",
                     f'                await client.call_tool("{t_name}", args)',
                     "",
