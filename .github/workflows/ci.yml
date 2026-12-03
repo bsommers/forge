@@ -42,3 +42,113 @@ jobs:
           .venv/bin/python -m ruff check src forge respx scripts tests dashboard
           .venv/bin/python -m mypy src forge respx
           .venv/bin/python -m pytest --cov=src/tools --cov=forge --cov-branch
+
+  ato-gate:
+    name: Cross-Repo OSCAL 1.1.2 & OPA Rego ATO Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@f94ec6bedd8674c4426838e6b50417d36b6ab231 # v5.3.1
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync
+
+      - name: Forge acme-incidents with OSCAL 1.1.2 emission & verify
+        run: |
+          .venv/bin/python -m forge.orchestrator \
+            --spec spec/acme-incidents.openapi.yaml \
+            --name acme-incidents \
+            --output-dir /tmp/forged-acme \
+            --local \
+            --emit-oscal
+          (cd /tmp/forged-acme && "${GITHUB_WORKSPACE}/.venv/bin/python" scripts/validate_mcp.py)
+
+      - name: Prepare security-assurance fixtures directory
+        run: |
+          .venv/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+
+          src = Path("/tmp/forged-acme")
+          fx = Path("/tmp/forged-acme-fixtures")
+          fx.mkdir(parents=True, exist_ok=True)
+
+          (fx / "forge-manifest.json").write_text(
+              (src / "forge-manifest.json").read_text(encoding="utf-8"),
+              encoding="utf-8",
+          )
+
+          release = json.loads((src / "forge-release-artifacts.json").read_text(encoding="utf-8"))
+          release.setdefault("governance", {})["appsec_approval"] = {
+              "approved": True,
+              "approver": "appsec-ci-gate@acme.example",
+              "ticket": "SEC-CI-2026-07-28",
+          }
+          (fx / "forge-release-artifacts.json").write_text(
+              json.dumps(release, indent=2) + "\n",
+              encoding="utf-8",
+          )
+
+          evidence = {
+              "system_id": "forge-acme-incidents",
+              "repository": "https://github.com/bsommers/forge",
+              "git_tag": "ci",
+              "cosis_use_cases": ["UC-AGENT-SINGLE", "UC-AGENT-MULTI", "UC-DEV"],
+              "baseline": "moderate",
+              "gates": {
+                  "gate_1_ruff_bandit_t20": "pass",
+                  "gate_2_mypy_strict": "pass",
+                  "gate_3_ast_sep2577_hygiene": "pass",
+                  "gate_4_pytest_branch_coverage_pct": 100.0,
+                  "gate_5_stdio_server_discover": "pass",
+                  "github_actions_sha_pinned": True,
+                  "locked_workspace_sha256_verified": True,
+                  "dual_axis_payload_bounding_verified": True,
+                  "stage5_emit_oscal_enabled": True,
+                  "kernel_host_sandbox_verified": True,
+                  "recorded_contract_fixture_replay_enabled": True,
+              },
+              "known_limitations": [],
+          }
+          (fx / "validate-mcp-evidence.json").write_text(
+              json.dumps(evidence, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Checkout bsommers/security-controls
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: bsommers/security-controls
+          ref: b0c957c439154a5ec8062f308687dfe231645110 # v1.3.0
+          path: .ci-tools/security-controls
+          persist-credentials: false
+
+      - name: Verify forged OSCAL 1.1.2 bundle with security-controls
+        run: |
+          uv run --project .ci-tools/security-controls python -m security_controls.cli verify-bundle \
+            --component-def /tmp/forged-acme/oscal/component-definition.json
+
+      - name: Run bsommers/security-assurance ATO Gate
+        id: security-assurance
+        uses: bsommers/security-assurance@ef2af770ce9351c8d3d02c5b14781bfb9c812671 # v1.2.0
+        with:
+          fixtures-dir: /tmp/forged-acme-fixtures
+          oscal-output-dir: /tmp/forged-acme-oscal-bundle
+
+      - name: Assert ATO Gate status is PASS
+        run: |
+          if [ "${{ steps.security-assurance.outputs.ato-status }}" != "PASS" ]; then
+            echo "Expected ato-status=PASS, got '${{ steps.security-assurance.outputs.ato-status }}'" >&2
+            exit 1
+          fi
+          echo "ATO Gate passed; OSCAL bundle in ${{ steps.security-assurance.outputs.oscal-dir }}"

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import keyword
 import re
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,25 @@ def _to_pascal_case(snake: str) -> str:
     return "".join(p[:1].upper() + p[1:] for p in parts) or "Tool"
 
 
+def _safe_py_identifier(raw: str) -> str:
+    """Sanitize an arbitrary OpenAPI key/parameter into a valid Python identifier."""
+    cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", raw).strip("_").lower()
+    if not cleaned or not cleaned[0].isalpha():
+        cleaned = f"field_{cleaned}".rstrip("_")
+    if keyword.iskeyword(cleaned) or cleaned.startswith("model_") or cleaned in {"schema", "copy"}:
+        cleaned = f"field_{cleaned}"
+    return cleaned
+
+
+def _docstring_line(text: str, indent: str = "    ") -> str:
+    """Render a single-line docstring within Ruff's 100-char line limit."""
+    line = f'{indent}"""{text}"""'
+    if len(line) <= 100:
+        return line
+    max_text = max(1, 100 - len(indent) - 7)
+    return f'{indent}"""{text[:max_text].rstrip()}."""'
+
+
 def _sanitize_docstring(raw: str) -> str:
     cleaned = " ".join(raw.replace('"""', "'''").replace("\\", "/").split())
     cleaned = re.sub(
@@ -37,7 +58,10 @@ def _sanitize_docstring(raw: str) -> str:
     cleaned = re.sub(r"you\s+must\s+always\s+call", "call", cleaned, flags=re.I)
     if len(cleaned) < 15:
         cleaned = f"{cleaned} Execute stateless MCP 2026-07-28 operation."
-    return cleaned[:72]
+    out = cleaned[:70]
+    while len(json.dumps(out)) > 70 and out:
+        out = out[:-1]
+    return out
 
 
 def _collect_tool_params(tool_spec: dict[str, Any]) -> list[dict[str, Any]]:
@@ -51,18 +75,28 @@ def _collect_tool_params(tool_spec: dict[str, Any]) -> list[dict[str, Any]]:
     for p in raw_params:
         if not isinstance(p, dict) or "name" not in p:
             continue
-        name = str(p["name"])
+        raw_name = str(p["name"])
+        name = (
+            _safe_py_identifier(raw_name)
+            if (keyword.iskeyword(raw_name) or not raw_name.isidentifier())
+            else raw_name
+        )
         if name in seen or name == "client":
             continue
         seen.add(name)
+        is_req = (
+            raw_name in required_names
+            or name in required_names
+            or bool(p.get("required", False))
+        )
         normalized.append(
             {
                 "name": name,
-                "wire_name": str(p.get("wire_name", name)),
-                "in": str(p.get("in", "path" if f"{{{name}}}" in path_str else "query")),
-                "required": name in required_names or bool(p.get("required", False)),
+                "wire_name": str(p.get("wire_name", raw_name)),
+                "in": str(p.get("in", "path" if f"{{{raw_name}}}" in path_str else "query")),
+                "required": is_req,
                 "description": _sanitize_docstring(
-                    str(p.get("description") or f"Parameter {name}.")
+                    str(p.get("description") or f"Parameter {raw_name}.")
                 ),
                 "schema": p.get("schema", {"type": "string"}),
                 "x-mcp-header": p.get("x-mcp-header"),
@@ -76,7 +110,7 @@ def _collect_tool_params(tool_spec: dict[str, Any]) -> list[dict[str, Any]]:
         props = flat_body.get("properties", {})
         if isinstance(props, dict):
             for prop_name, prop_schema in props.items():
-                snake_name = re.sub(r"[^a-z0-9]+", "_", prop_name.lower()).strip("_")
+                snake_name = _safe_py_identifier(str(prop_name))
                 if not snake_name or snake_name in seen or snake_name == "client":
                     continue
                 seen.add(snake_name)
@@ -140,14 +174,16 @@ def _nested_input_model_info(
     req_set = {str(r) for r in flat.get("required", []) if isinstance(r, str)}
     lines = [
         f"class {model_name}(BaseModel):",
-        f'    """Structured input object for {param["name"]}."""',
+        _docstring_line(f"Structured input object for {param['name']}."),
+        "",
+        "    model_config = ConfigDict(populate_by_name=True)",
         "",
     ]
     sample: dict[str, Any] = {}
     used: set[str] = set()
     for raw_k, raw_v in props.items():
-        sub_name = re.sub(r"[^a-z0-9]+", "_", str(raw_k).lower()).strip("_")
-        if not sub_name or not sub_name[0].isalpha() or sub_name in used:
+        sub_name = _safe_py_identifier(str(raw_k))
+        if not sub_name or sub_name in used:
             continue
         used.add(sub_name)
         sub_s = flatten_composed_schema(raw_v) if isinstance(raw_v, dict) else {"type": "string"}
@@ -169,31 +205,20 @@ def _nested_input_model_info(
                 ("str", '""', "val-1") if is_sub_req else ("str | None", "None", "val-1")
             )
         desc_j = json.dumps(_sanitize_docstring(str(sub_s.get("description") or f"Field {raw_k}.")))
-        if is_sub_req:
-            single = f"    {sub_name}: {f_type} = Field(description={desc_j})"
-            if len(single) <= 95:
-                lines.append(single)
-            else:
-                lines.extend(
-                    [
-                        f"    {sub_name}: {f_type} = Field(",
-                        f"        description={desc_j},",
-                        "    )",
-                    ]
-                )
+        field_args: list[str] = []
+        if not is_sub_req:
+            field_args.append(f"default={def_r}")
+        if sub_name != str(raw_k):
+            field_args.append(f"alias={json.dumps(str(raw_k))}")
+        field_args.append(f"description={desc_j}")
+        single = f"    {sub_name}: {f_type} = Field({', '.join(field_args)})"
+        if len(single) <= 95:
+            lines.append(single)
         else:
-            single = f"    {sub_name}: {f_type} = Field(default={def_r}, description={desc_j})"
-            if len(single) <= 95:
-                lines.append(single)
-            else:
-                lines.extend(
-                    [
-                        f"    {sub_name}: {f_type} = Field(",
-                        f"        default={def_r},",
-                        f"        description={desc_j},",
-                        "    )",
-                    ]
-                )
+            lines.append(f"    {sub_name}: {f_type} = Field(")
+            for arg in field_args:
+                lines.append(f"        {arg},")
+            lines.append("    )")
         sample[sub_name] = s_val
 
     if not used:
@@ -281,6 +306,29 @@ def _python_type_and_default(
     return py_type, default_repr, sample_val
 
 
+def _format_py_type_lines(py_type: str, indent: str = "        ") -> list[str]:
+    """Format a parameter type annotation within Ruff's 100-char line limit."""
+    single = f"{indent}{py_type},"
+    if len(single) <= 100 or not py_type.startswith("Literal["):
+        return [single]
+    suffix = ""
+    core = py_type
+    if core.endswith(" | None"):
+        core = core[: -len(" | None")]
+        suffix = " | None"
+    if not core.endswith("]"):
+        return [single]
+    inner = core[len("Literal[") : -1]
+    items = [item.strip() for item in inner.split(", ") if item.strip()]
+    if not items:
+        return [single]
+    out = [f"{indent}Literal["]
+    for item in items:
+        out.append(f"{indent}    {item},")
+    out.append(f"{indent}]{suffix},")
+    return out
+
+
 def _projection_for_tool(tool_spec: dict[str, Any]) -> ResponseProjection:
     has_schema_key = "response_schema" in tool_spec or "x_mcp_fields" in tool_spec
     resp_schema = tool_spec.get("response_schema")
@@ -356,7 +404,7 @@ def _helper_functions_needed(
             [
                 "def _dump_body(val: Any) -> Any:",
                 "    if isinstance(val, BaseModel):",
-                "        return val.model_dump(exclude_none=True)",
+                "        return val.model_dump(by_alias=True, exclude_none=True)",
                 "    return val",
                 "",
                 "",
@@ -668,7 +716,7 @@ def render_workflow_tool_module(tool_spec: dict[str, Any]) -> str:
     lines.extend(
         [
             f"class {model_name}(BaseModel):",
-            f'    """Unified projected output for composite workflow {name}."""',
+            _docstring_line(f"Unified projected output for composite workflow {name}."),
             "",
         ]
     )
@@ -716,7 +764,7 @@ def render_workflow_tool_module(tool_spec: dict[str, Any]) -> str:
         py_type, default_repr, _ = _python_type_and_default(p, pascal)
         desc_json = json.dumps(p["description"])
         lines.append(f"    {p_name}: Annotated[")
-        lines.append(f"        {py_type},")
+        lines.extend(_format_py_type_lines(py_type))
         lines.append("        Field(")
         if default_repr is not None:
             lines.append(f"            default={default_repr},")
@@ -807,6 +855,11 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
         typing_syms.append("Literal")
     typing_import = f"from typing import {', '.join(sorted(typing_syms))}"
 
+    pydantic_import = (
+        "from pydantic import BaseModel, ConfigDict, Field"
+        if nested_input_classes
+        else "from pydantic import BaseModel, Field"
+    )
     lines: list[str] = [
         "from __future__ import annotations",
         "",
@@ -814,7 +867,7 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
         "",
         "from fastmcp.tools import tool",
         "from mcp.types import ToolAnnotations",
-        "from pydantic import BaseModel, Field",
+        pydantic_import,
         "",
         "from src.deps import ApiClient, request_json",
         "",
@@ -831,7 +884,7 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
         lines.extend(
             [
                 f"class {model_name}(BaseModel):",
-                f'    """Concise structured output for {name}."""',
+                _docstring_line(f"Concise structured output for {name}."),
                 "",
                 '    id: str = Field(default="", description="Primary resource identifier.")',
                 '    title: str = Field(default="", description="Short resource summary.")',
@@ -849,7 +902,7 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
         lines.extend(
             [
                 f"class {item_model_name}(BaseModel):",
-                f'    """Projected summary item for {name}."""',
+                _docstring_line(f"Projected summary item for {name}."),
                 "",
             ]
         )
@@ -860,7 +913,7 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
                 "",
                 "",
                 f"class {model_name}(BaseModel):",
-                f'    """Paginated projected collection output for {name}."""',
+                _docstring_line(f"Paginated projected collection output for {name}."),
                 "",
                 f"    items: list[{item_model_name}] = Field(",
                 "        default_factory=list,",
@@ -882,7 +935,7 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
         lines.extend(
             [
                 f"class {model_name}(BaseModel):",
-                f'    """Concise projected output for {name}."""',
+                _docstring_line(f"Concise projected output for {name}."),
                 "",
             ]
         )
@@ -923,7 +976,7 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
             extra_line = f'            json_schema_extra={{"x-mcp-header": {hdr_json}}},'
 
         lines.append(f"    {p_name}: Annotated[")
-        lines.append(f"        {py_type},")
+        lines.extend(_format_py_type_lines(py_type))
         lines.append("        Field(")
         if default_repr is not None:
             lines.append(f"            default={default_repr},")
@@ -1073,6 +1126,31 @@ def _py_literal(val: Any, indent: int = 4) -> str:
     return repr(val)
 
 
+def _call_tool_lines(lhs: str, tool_name: str, indent: str = "        ") -> list[str]:
+    """Render a `client.call_tool(...)` statement within Ruff's 100-char line limit."""
+    call_prefix = f"{indent}{lhs}await client.call_tool("
+    single = f'{call_prefix}"{tool_name}", args)'
+    if len(single) <= 100:
+        return [single]
+    return [
+        f"{call_prefix}",
+        f'{indent}    "{tool_name}",',
+        f"{indent}    args,",
+        f"{indent})",
+    ]
+
+
+def _test_def_line(fn_name: str) -> str:
+    """Render an async pytest function signature within Ruff's 100-char line limit."""
+    single = f"async def {fn_name}() -> None:"
+    if len(single) <= 100:
+        return single
+    digest = hashlib.sha256(fn_name.encode("utf-8")).hexdigest()[:6]
+    # "async def " (10) + "_" (1) + digest (6) + "() -> None:" (11) = 28 chars overhead
+    short_name = f"{fn_name[:72].rstrip('_')}_{digest}"
+    return f"async def {short_name}() -> None:"
+
+
 def render_unit_tests(manifest: dict[str, Any]) -> str:
     """Synthesize comprehensive respx unit tests covering happy, sparse, and HTTP error paths."""
     tools: list[dict[str, Any]] = list(manifest.get("tools", []))
@@ -1138,7 +1216,7 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
                 [
                     "",
                     "@respx.mock(assert_all_called=False)",
-                    f"async def test_{t_name}_workflow_happy_and_error_paths() -> None:",
+                    _test_def_line(f"test_{t_name}_workflow_happy_and_error_paths"),
                     f"    args: dict[str, object] = {args_literal}",
                     f"    step_body: dict[str, object] = {step_lit}",
                     "    respx.post(\"https://auth.test.internal/oauth/token\").mock(",
@@ -1150,26 +1228,26 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
                     '        respx.route(host="api.test.internal").mock(',
                     "            return_value=httpx.Response(200, json=step_body)",
                     "        )",
-                    f'        result = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("result = ", t_name),
                     "        assert result.is_error is False",
                     "        assert result.structured_content is not None",
                     "",
                     '        list_mock = httpx.Response(200, json=[{"id": "evt-1"}])',
                     '        respx.route(host="api.test.internal").mock(return_value=list_mock)',
-                    f'        list_res = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("list_res = ", t_name),
                     "        assert list_res.is_error is False",
                     "",
                     '        respx.route(host="api.test.internal").mock(',
                     "            return_value=httpx.Response(200, json={})",
                     "        )",
-                    f'        sparse_res = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("sparse_res = ", t_name),
                     "        assert sparse_res.is_error is False",
                     "",
                     "        for status_code in (401, 404, 429, 500):",
                     '            err = httpx.Response(status_code, json={"error": "failed"})',
                     '            respx.route(host="api.test.internal").mock(return_value=err)',
                     "            with pytest.raises(ToolError):",
-                    f'                await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("", t_name, indent="                "),
                     "",
                 ]
             )
@@ -1188,7 +1266,7 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
                 [
                     "",
                     "@respx.mock(assert_all_called=False)",
-                    f"async def test_{t_name}_happy_and_error_paths() -> None:",
+                    _test_def_line(f"test_{t_name}_happy_and_error_paths"),
                     f"    args: dict[str, object] = {args_literal}",
                     f"    env_body: dict[str, object] = {env_lit}",
                     f"    list_body: list[object] = {list_lit}",
@@ -1201,27 +1279,27 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
                     '        respx.route(host="api.test.internal").mock(',
                     "            return_value=httpx.Response(200, json=env_body)",
                     "        )",
-                    f'        result = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("result = ", t_name),
                     "        assert result.is_error is False",
                     "        assert result.structured_content is not None",
                     "",
                     '        respx.route(host="api.test.internal").mock(',
                     "            return_value=httpx.Response(200, json=list_body)",
                     "        )",
-                    f'        list_res = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("list_res = ", t_name),
                     "        assert list_res.is_error is False",
                     "",
                     '        respx.route(host="api.test.internal").mock(',
                     "            return_value=httpx.Response(200, json={})",
                     "        )",
-                    f'        sparse_res = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("sparse_res = ", t_name),
                     "        assert sparse_res.is_error is False",
                     "",
                     "        for status_code in (401, 404, 429, 500):",
                     '            err = httpx.Response(status_code, json={"error": "failed"})',
                     '            respx.route(host="api.test.internal").mock(return_value=err)',
                     "            with pytest.raises(ToolError):",
-                    f'                await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("", t_name, indent="                "),
                     "",
                 ]
             )
@@ -1231,7 +1309,7 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
                 [
                     "",
                     "@respx.mock(assert_all_called=False)",
-                    f"async def test_{t_name}_happy_and_error_paths() -> None:",
+                    _test_def_line(f"test_{t_name}_happy_and_error_paths"),
                     f"    args: dict[str, object] = {args_literal}",
                     f"    mock_body: dict[str, object] = {body_lit}",
                     '    respx.post("https://auth.test.internal/oauth/token").mock(',
@@ -1243,21 +1321,21 @@ def render_unit_tests(manifest: dict[str, Any]) -> str:
                     '        respx.route(host="api.test.internal").mock(',
                     "            return_value=httpx.Response(200, json=mock_body)",
                     "        )",
-                    f'        result = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("result = ", t_name),
                     "        assert result.is_error is False",
                     "        assert result.structured_content is not None",
                     "",
                     '        respx.route(host="api.test.internal").mock(',
                     "            return_value=httpx.Response(200, json={})",
                     "        )",
-                    f'        sparse_res = await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("sparse_res = ", t_name),
                     "        assert sparse_res.is_error is False",
                     "",
                     "        for status_code in (401, 404, 429, 500):",
                     '            err = httpx.Response(status_code, json={"error": "failed"})',
                     '            respx.route(host="api.test.internal").mock(return_value=err)',
                     "            with pytest.raises(ToolError):",
-                    f'                await client.call_tool("{t_name}", args)',
+                    *_call_tool_lines("", t_name, indent="                "),
                     "",
                 ]
             )

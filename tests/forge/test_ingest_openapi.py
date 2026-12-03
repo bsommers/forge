@@ -360,3 +360,34 @@ def test_response_schema_x_mcp_fields_and_max_output_fields(tmp_path: Path) -> N
     empty_file.write_text(json.dumps(empty_fields_spec), encoding="utf-8")
     with pytest.raises(SpecNormalizationError, match="non-empty list"):
         normalize_openapi_to_manifest(empty_file, "users-srv")
+
+
+def test_resolve_local_refs_allows_deep_json_tree_with_shallow_refs() -> None:
+    """Deeply nested JSON schemas (>25 tree levels) must not trip the $ref hop limit."""
+    leaf: dict[str, Any] = {"type": "string"}
+    cur = leaf
+    for idx in range(20):
+        cur = {"type": "object", "properties": {f"level_{idx}": cur}}
+    doc: dict[str, Any] = {
+        "components": {"schemas": {"Deep": cur}},
+        "paths": {
+            "/deep": {
+                "get": {
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Deep"}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    }
+    resolved = _resolve_local_refs(doc, doc)
+    schema = resolved["paths"]["/deep"]["get"]["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ]
+    assert schema["type"] == "object"

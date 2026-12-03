@@ -57,6 +57,7 @@ def _resolve_local_refs(  # noqa: ANN401
     root: dict[str, Any],
     depth: int = 0,
     *,
+    tree_depth: int = 0,
     spec_root_dir: Path | None = None,
     current_doc_path: Path | None = None,
     schema_ancestors: frozenset[str] = frozenset(),
@@ -65,6 +66,10 @@ def _resolve_local_refs(  # noqa: ANN401
     """Resolve internal #/... and confined relative file $refs with cycle breaking (MCP-004)."""
     if depth > 25:
         raise SpecNormalizationError("OpenAPI schema $ref nesting depth exceeds safety limit (25).")
+    if tree_depth > 128:
+        raise SpecNormalizationError(
+            "OpenAPI schema nesting depth exceeds safety limit (128)."
+        )
     if isinstance(node, dict):
         if "$ref" in node and isinstance(node["$ref"], str):
             ref = node["$ref"].strip()
@@ -129,6 +134,7 @@ def _resolve_local_refs(  # noqa: ANN401
                 copy.deepcopy(target),
                 target_root,
                 depth + 1,
+                tree_depth=tree_depth + 1,
                 spec_root_dir=spec_root_dir,
                 current_doc_path=next_doc_path,
                 schema_ancestors=next_ancestors,
@@ -139,7 +145,8 @@ def _resolve_local_refs(  # noqa: ANN401
                     k: _resolve_local_refs(
                         v,
                         root,
-                        depth + 1,
+                        depth,
+                        tree_depth=tree_depth + 1,
                         spec_root_dir=spec_root_dir,
                         current_doc_path=current_doc_path,
                         schema_ancestors=schema_ancestors,
@@ -154,7 +161,8 @@ def _resolve_local_refs(  # noqa: ANN401
             k: _resolve_local_refs(
                 v,
                 root,
-                depth + 1,
+                depth,
+                tree_depth=tree_depth + 1,
                 spec_root_dir=spec_root_dir,
                 current_doc_path=current_doc_path,
                 schema_ancestors=schema_ancestors,
@@ -167,7 +175,8 @@ def _resolve_local_refs(  # noqa: ANN401
             _resolve_local_refs(
                 item,
                 root,
-                depth + 1,
+                depth,
+                tree_depth=tree_depth + 1,
                 spec_root_dir=spec_root_dir,
                 current_doc_path=current_doc_path,
                 schema_ancestors=schema_ancestors,
