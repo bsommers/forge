@@ -138,6 +138,11 @@ jobs:
           uv run --project .ci-tools/security-controls python -m security_controls.cli verify-bundle \
             --component-def /tmp/forged-acme/oscal/component-definition.json
 
+      - name: Reset Python venv before composite ATO Gate action
+        run: |
+          rm -rf .venv
+          echo "VIRTUAL_ENV=" >> "${GITHUB_ENV}"
+
       - name: Run bsommers/security-assurance ATO Gate
         id: security-assurance
         uses: bsommers/security-assurance@ef2af770ce9351c8d3d02c5b14781bfb9c812671 # v1.2.0
