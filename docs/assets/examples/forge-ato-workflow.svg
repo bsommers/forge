@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="980" viewBox="0 0 1200 980">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0604"/>
+      <stop offset="50%" stop-color="#170b06"/>
+      <stop offset="100%" stop-color="#090403"/>
+    </linearGradient>
+    <linearGradient id="goldBorder" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="980" fill="url(#bg)"/>
+
+  <!-- Subtle Grid -->
+  <g stroke="#2c170f" stroke-width="1" opacity="0.55">
+    <line x1="0" y1="80" x2="1200" y2="80"/>
+    <line x1="0" y1="900" x2="1200" y2="900"/>
+    <line x1="60" y1="0" x2="60" y2="980"/>
+    <line x1="1140" y1="0" x2="1140" y2="980"/>
+  </g>
+
+  <!-- Title -->
+  <text x="600" y="44" text-anchor="middle" fill="#fbbf24" font-family="Georgia, serif" font-size="26" font-weight="bold">MCP Server Forge (2026-07-28) — End-to-End Workflow Process</text>
+  <text x="600" y="68" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="13">5-Stage Hardened Pipeline  |  Kernel Sandbox  |  OSCAL 1.1.2  |  Cross-Repo OPA ATO Gate</text>
+
+  <!-- Inputs -->
+  <rect x="140" y="96" width="920" height="68" rx="8" fill="#140b08" stroke="url(#goldBorder)" stroke-width="2"/>
+  <text x="164" y="122" fill="#fbbf24" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="bold">INPUTS</text>
+  <text x="164" y="146" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="14">OpenAPI 3.x Spec (YAML/JSON, cycle-safe &amp; relative $refs)  +  Optional workflows.yaml (x-mcp-workflows)  +  --fixtures-dir</text>
+
+  <line x1="600" y1="164" x2="600" y2="196" stroke="#fbbf24" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Stage 1 -->
+  <rect x="140" y="200" width="920" height="78" rx="8" fill="#1c0f0a" stroke="#f97316" stroke-width="2"/>
+  <text x="164" y="226" fill="#f97316" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="bold">STAGE 1 — Normalize, Rank &amp; Shard (forge/ingest_openapi.py, forge/workflows.py)</text>
+  <text x="164" y="248" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="13.5">Resolve $refs ($ref hops &lt;= 25, tree depth &lt;= 128)  |  Compile x-mcp-workflows  |  --auto-split-tags (&lt;= 15 tools/shard)</text>
+  <text x="164" y="267" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="12">Emits: forge-manifest.json + client_profiles</text>
+
+  <line x1="600" y1="278" x2="600" y2="310" stroke="#fbbf24" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Stage 2 -->
+  <rect x="140" y="314" width="920" height="76" rx="8" fill="#1c0f0a" stroke="#f97316" stroke-width="2"/>
+  <text x="164" y="340" fill="#f97316" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="bold">STAGE 2 — Stage Workspace &amp; SHA-256 Lock (forge/orchestrator.py)</text>
+  <text x="164" y="362" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="13.5">Clone golden-template/  |  Apply chmod 0444 + LockedWorkspaceDigest (SHA-256) on locked files</text>
+  <text x="164" y="381" fill="#cbd5e1" font-family="ui-monospace, Menlo, monospace" font-size="12">Locked: src/{auth,deps,server}.py, tests/contract/, scripts/validate_mcp.py</text>
+
+  <!-- Branching arrows to Stage 3A / 3B -->
+  <path d="M 420 390 L 340 432" stroke="#fbbf24" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <path d="M 780 390 L 860 432" stroke="#fbbf24" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="300" y="416" fill="#fbbf24" font-family="ui-monospace, Menlo, monospace" font-size="12">--local</text>
+  <text x="840" y="416" fill="#fbbf24" font-family="ui-monospace, Menlo, monospace" font-size="12">--execution-mode agent</text>
+
+  <!-- Stage 3A -->
+  <rect x="90" y="438" width="490" height="104" rx="8" fill="#140b08" stroke="#fbbf24" stroke-width="2"/>
+  <text x="110" y="464" fill="#fbbf24" font-family="ui-monospace, Menlo, monospace" font-size="13.5" font-weight="bold">STAGE 3A — Deterministic Codegen</text>
+  <text x="110" y="486" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="13">forge/codegen.py + forge/projection.py</text>
+  <text x="110" y="506" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12.5">High-signal projection (&lt;= 8 fields), allOf/oneOf flatten,</text>
+  <text x="110" y="524" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12.5">_safe_py_identifier aliases, typed BaseModel schemas</text>
+
+  <!-- Stage 3B -->
+  <rect x="620" y="438" width="490" height="104" rx="8" fill="#140b08" stroke="#fbbf24" stroke-width="2"/>
+  <text x="640" y="464" fill="#fbbf24" font-family="ui-monospace, Menlo, monospace" font-size="13.5" font-weight="bold">STAGE 3B — Kernel-Sandboxed Agent</text>
+  <text x="640" y="486" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="13">forge/sandbox.py + forge/orchestrator.py</text>
+  <text x="640" y="506" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12.5">macOS sandbox-exec / Linux bwrap (SC-39 isolation),</text>
+  <text x="640" y="524" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12.5">SHA-256 tamper guard, up to 3 self-heal iterations</text>
+
+  <!-- Merge arrows to Stage 4 -->
+  <path d="M 340 542 L 480 584" stroke="#fbbf24" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <path d="M 860 542 L 720 584" stroke="#fbbf24" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Stage 4 -->
+  <rect x="140" y="588" width="920" height="86" rx="8" fill="#1c0f0a" stroke="#10b981" stroke-width="2"/>
+  <text x="164" y="614" fill="#10b981" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="bold">STAGE 4 — 5-Gate MCP 2026-07-28 Verification (scripts/validate_mcp.py)</text>
+  <text x="164" y="637" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="13.5">[1] Ruff lint &amp; security   |   [2] Mypy --strict   |   [3] AST SEP-2577 &amp; tool hygiene</text>
+  <text x="164" y="658" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="13">[4] Pytest + respx + --fixtures-dir (&gt;= 85% branch cov)   |   [5] Subprocess stdio server/discover</text>
+
+  <line x1="600" y1="674" x2="600" y2="706" stroke="#10b981" stroke-width="2.5" marker-end="url(#arrowGreen)"/>
+
+  <!-- Stage 5 -->
+  <rect x="140" y="710" width="920" height="72" rx="8" fill="#1c0f0a" stroke="#fbbf24" stroke-width="2"/>
+  <text x="164" y="736" fill="#fbbf24" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="bold">STAGE 5 — OSCAL 1.1.2 Attestation (forge/oscal_attestation.py --emit-oscal)</text>
+  <text x="164" y="760" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="13.5">Emits oscal/{ssp,assessment-results,component-definition,poam}.json + SSP.md + forge-release-artifacts.json</text>
+
+  <line x1="600" y1="782" x2="600" y2="814" stroke="#10b981" stroke-width="2.5" marker-end="url(#arrowGreen)"/>
+
+  <!-- Cross-Repo ATO Gate -->
+  <rect x="140" y="818" width="920" height="82" rx="8" fill="#0d1f18" stroke="#10b981" stroke-width="2.5"/>
+  <text x="164" y="844" fill="#10b981" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="bold">CROSS-REPO ATO GATE (.github/workflows/ci.yml -&gt; ato-gate / Local CLI)</text>
+  <text x="164" y="867" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="13.5">1. bsommers/security-controls verify-bundle --component-def  (NIST OSCAL 1.1.2 JSON schema)</text>
+  <text x="164" y="887" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="13">2. bsommers/security-assurance action.yml (OPA Rego v1 manifest_guard &amp; ssp_gate)  -&gt;  ato-status: PASS</text>
+
+  <!-- Output Footer -->
+  <text x="600" y="942" text-anchor="middle" fill="#10b981" font-family="ui-monospace, Menlo, monospace" font-size="15" font-weight="bold">OUTPUT: Hardened FastMCP 4.x Server Bundle + Verified OSCAL 1.1.2 Evidence</text>
+</svg>
