@@ -156,6 +156,111 @@ def _collect_tool_params(tool_spec: dict[str, Any]) -> list[dict[str, Any]]:
     return [*req_list, *opt_list]
 
 
+def _format_str_kwarg_lines(kw: str, value: str, indent: str = "            ") -> list[str]:
+    """Render a string keyword arg (e.g. pattern=...) within Ruff's 100-char line limit."""
+    single = f"{indent}{kw}={json.dumps(value)},"
+    if len(single) <= 100:
+        return [single]
+    chunk_size = 60
+    chunks = [value[i : i + chunk_size] for i in range(0, len(value), chunk_size)] or [""]
+    lines = [f"{indent}{kw}=("]
+    for chunk in chunks:
+        lines.append(f"{indent}    {json.dumps(chunk)}")
+    lines.append(f"{indent}),")
+    return lines
+
+
+def _extract_str_field_constraints(
+    schema: Any,
+    *,
+    py_type: str,
+    default_repr: str | None,
+) -> list[tuple[str, str]]:
+    """Extract Pydantic Field(min_length, max_length, pattern) kwargs from a string schema."""
+    if py_type not in {"str", "str | None"} or not isinstance(schema, dict):
+        return []
+    flat = flatten_composed_schema(schema)
+    constraints: list[tuple[str, str]] = []
+
+    raw_min = flat.get("minLength")
+    min_len: int | None = None
+    if isinstance(raw_min, int) and not isinstance(raw_min, bool) and raw_min >= 0:
+        min_len = raw_min
+        if not (default_repr == '""' and raw_min > 0):
+            constraints.append(("min_length", str(raw_min)))
+
+    raw_max = flat.get("maxLength")
+    if isinstance(raw_max, int) and not isinstance(raw_max, bool) and raw_max >= 0:
+        if min_len is None or raw_max >= min_len:
+            constraints.append(("max_length", str(raw_max)))
+
+    raw_pat = flat.get("pattern")
+    if isinstance(raw_pat, str) and raw_pat:
+        try:
+            compiled = re.compile(raw_pat)
+        except re.error:
+            compiled = None
+        if compiled is not None and not (default_repr == '""' and compiled.search("") is None):
+            constraints.append(("pattern", raw_pat))
+
+    return constraints
+
+
+def _sample_str_for_schema(schema: dict[str, Any], default: str = "INC-1") -> str:
+    """Return a deterministic sample string satisfying minLength, maxLength, and pattern."""
+    raw_min = schema.get("minLength")
+    min_len = (
+        raw_min
+        if isinstance(raw_min, int) and not isinstance(raw_min, bool) and raw_min >= 0
+        else None
+    )
+    raw_max = schema.get("maxLength")
+    max_len = (
+        raw_max
+        if isinstance(raw_max, int) and not isinstance(raw_max, bool) and raw_max >= 0
+        else None
+    )
+    if min_len is not None and max_len is not None and max_len < min_len:
+        max_len = None
+
+    raw_pat = schema.get("pattern")
+    pat: re.Pattern[str] | None = None
+    if isinstance(raw_pat, str) and raw_pat:
+        try:
+            pat = re.compile(raw_pat)
+        except re.error:
+            pat = None
+
+    def _fit_len(s: str) -> str:
+        out = s
+        if max_len is not None and len(out) > max_len:
+            out = out[:max_len]
+        if min_len is not None and len(out) < min_len:
+            out = out + ("a" * (min_len - len(out)))
+        return out
+
+    primary = _fit_len(default)
+    if pat is None or pat.search(primary) is not None:
+        return primary
+
+    seed_len = max(1, min_len or 1)
+    candidates = (
+        "inc-1",
+        "abc123",
+        "123456",
+        "a" * seed_len,
+        "0" * seed_len,
+        "2026-01-01",
+        "user@example.com",
+        "https://example.com",
+    )
+    for cand in candidates:
+        fitted = _fit_len(cand)
+        if pat.search(fitted) is not None:
+            return fitted
+    return primary
+
+
 def _nested_input_model_info(
     tool_pascal: str, param: dict[str, Any]
 ) -> tuple[str, list[str], dict[str, Any]] | None:
@@ -202,8 +307,19 @@ def _nested_input_model_info(
             )
         else:
             f_type, def_r, s_val = (
-                ("str", '""', "val-1") if is_sub_req else ("str | None", "None", "val-1")
+                ("str", '""', _sample_str_for_schema(sub_s, "val-1"))
+                if is_sub_req
+                else ("str | None", "None", _sample_str_for_schema(sub_s, "val-1"))
             )
+        str_constraints = (
+            _extract_str_field_constraints(
+                sub_s,
+                py_type=f_type,
+                default_repr=None if is_sub_req else def_r,
+            )
+            if st == "string"
+            else []
+        )
         desc_j = json.dumps(_sanitize_docstring(str(sub_s.get("description") or f"Field {raw_k}.")))
         field_args: list[str] = []
         if not is_sub_req:
@@ -212,12 +328,17 @@ def _nested_input_model_info(
             field_args.append(f"alias={json.dumps(str(raw_k))}")
         field_args.append(f"description={desc_j}")
         single = f"    {sub_name}: {f_type} = Field({', '.join(field_args)})"
-        if len(single) <= 95:
+        if not str_constraints and len(single) <= 95:
             lines.append(single)
         else:
             lines.append(f"    {sub_name}: {f_type} = Field(")
             for arg in field_args:
                 lines.append(f"        {arg},")
+            for ck, cv in str_constraints:
+                if ck == "pattern":
+                    lines.extend(_format_str_kwarg_lines("pattern", cv, "        "))
+                else:
+                    lines.append(f"        {ck}={cv},")
             lines.append("    )")
         sample[sub_name] = s_val
 
@@ -301,7 +422,7 @@ def _python_type_and_default(
         else:
             default_repr = "None"
             py_type = "str | None"
-        sample_val = "INC-1"
+        sample_val = _sample_str_for_schema(schema, "INC-1")
 
     return py_type, default_repr, sample_val
 
@@ -769,6 +890,13 @@ def render_workflow_tool_module(tool_spec: dict[str, Any]) -> str:
         if default_repr is not None:
             lines.append(f"            default={default_repr},")
         lines.append(f"            description={desc_json},")
+        for ck, cv in _extract_str_field_constraints(
+            p.get("schema"), py_type=py_type, default_repr=default_repr
+        ):
+            if ck == "pattern":
+                lines.extend(_format_str_kwarg_lines("pattern", cv, "            "))
+            else:
+                lines.append(f"            {ck}={cv},")
         lines.append("        ),")
         if default_repr is not None:
             lines.append(f"    ] = {default_repr},")
@@ -981,6 +1109,13 @@ def render_tool_module(tool_spec: dict[str, Any]) -> str:
         if default_repr is not None:
             lines.append(f"            default={default_repr},")
         lines.append(f"            description={desc_json},")
+        for ck, cv in _extract_str_field_constraints(
+            p.get("schema"), py_type=py_type, default_repr=default_repr
+        ):
+            if ck == "pattern":
+                lines.extend(_format_str_kwarg_lines("pattern", cv, "            "))
+            else:
+                lines.append(f"            {ck}={cv},")
         if extra_line is not None:
             lines.append(extra_line)
         lines.append("        ),")
